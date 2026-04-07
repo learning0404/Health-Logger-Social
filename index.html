@@ -1,0 +1,1707 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0D0D0D">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Health Logger Social</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🩺</text></svg>">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<style>
+/* ========== CSS RESET & VARIABLES ========== */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0D0D0D;--bg2:#1A1A1A;--bg3:#252525;
+  --text:#F0EDE8;--text2:#A09C97;--text3:#6B6762;
+  --morning:#FFB347;--evening:#7B68EE;
+  --green:#4CAF50;--red:#EF5350;--blue:#42A5F5;
+  --radius:16px;--radius-sm:10px;
+  --transition:all .2s ease;
+}
+[data-theme="light"]{
+  --bg:#F5F3EF;--bg2:#FFFFFF;--bg3:#E8E5E0;
+  --text:#1A1A1A;--text2:#5A5652;--text3:#8A8682;
+}
+html,body{height:100%;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  background:var(--bg);color:var(--text);overflow-x:hidden;transition:var(--transition)}
+body{display:flex;justify-content:center}
+
+/* ========== LAYOUT ========== */
+.app{width:100%;max-width:480px;min-height:100vh;padding:16px 20px 32px;position:relative}
+.screen{display:none;animation:fadeIn .2s ease}
+.screen.active{display:flex;flex-direction:column;min-height:calc(100vh - 48px)}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes slideIn{from{opacity:0;transform:translateX(30px)}to{opacity:1;transform:translateX(0)}}
+@keyframes slideOut{from{opacity:1;transform:translateX(0)}to{opacity:0;transform:translateX(-30px)}}
+
+/* ========== TOP BAR ========== */
+.top-bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;flex-shrink:0}
+.top-bar-left{display:flex;gap:8px;align-items:center}
+.top-bar h1{font-size:18px;font-weight:700}
+.lang-btn,.theme-btn{background:var(--bg2);border:1px solid var(--bg3);color:var(--text2);
+  padding:4px 10px;border-radius:20px;font-size:12px;cursor:pointer;transition:var(--transition)}
+.lang-btn:hover,.theme-btn:hover{background:var(--bg3);color:var(--text)}
+.user-menu{position:relative}
+.user-avatar{width:36px;height:36px;border-radius:50%;background:var(--evening);color:#fff;
+  display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;
+  cursor:pointer;transition:var(--transition);border:2px solid transparent}
+.user-avatar:hover{border-color:var(--evening)}
+.user-dropdown{position:absolute;right:0;top:44px;background:var(--bg2);border:1px solid var(--bg3);
+  border-radius:var(--radius-sm);padding:8px 0;min-width:160px;display:none;z-index:100;
+  box-shadow:0 8px 32px rgba(0,0,0,.3)}
+.user-dropdown.show{display:block}
+.user-dropdown a{display:block;padding:10px 16px;color:var(--text);text-decoration:none;font-size:14px;
+  transition:var(--transition)}
+.user-dropdown a:hover{background:var(--bg3)}
+
+/* ========== AUTH SCREEN ========== */
+.auth-container{display:flex;flex-direction:column;align-items:center;justify-content:center;
+  min-height:100vh;padding:20px}
+.auth-logo{font-size:48px;margin-bottom:8px}
+.auth-title{font-size:28px;font-weight:800;margin-bottom:4px}
+.auth-subtitle{color:var(--text2);font-size:14px;margin-bottom:32px}
+.auth-form{width:100%;max-width:340px;display:flex;flex-direction:column;gap:12px}
+.auth-input{background:var(--bg2);border:1px solid var(--bg3);border-radius:var(--radius-sm);
+  padding:14px 16px;color:var(--text);font-size:16px;outline:none;transition:var(--transition);width:100%}
+.auth-input:focus{border-color:var(--evening)}
+.auth-input::placeholder{color:var(--text3)}
+.auth-btn{background:var(--evening);color:#fff;border:none;border-radius:var(--radius-sm);
+  padding:14px;font-size:16px;font-weight:600;cursor:pointer;transition:var(--transition)}
+.auth-btn:hover{opacity:.9}
+.auth-btn:disabled{opacity:.5;cursor:not-allowed}
+.auth-toggle{color:var(--text2);font-size:13px;text-align:center;margin-top:12px}
+.auth-toggle span{color:var(--evening);cursor:pointer;font-weight:600}
+.auth-toggle span:hover{text-decoration:underline}
+.auth-forgot{color:var(--text3);font-size:12px;text-align:right;cursor:pointer;margin-top:-4px}
+.auth-forgot:hover{color:var(--text2)}
+.auth-error{color:var(--red);font-size:13px;text-align:center;min-height:20px}
+.auth-name-row{display:none}
+.auth-name-row.show{display:block}
+
+/* ========== HOME SCREEN ========== */
+.greeting{margin-bottom:24px}
+.greeting h2{font-size:26px;font-weight:800;line-height:1.2}
+.greeting p{color:var(--text2);font-size:14px;margin-top:4px}
+.home-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:24px}
+.home-card{background:var(--bg2);border:1px solid var(--bg3);border-radius:var(--radius);
+  padding:24px 16px;text-align:center;cursor:pointer;transition:var(--transition);
+  display:flex;flex-direction:column;align-items:center;gap:8px}
+.home-card:hover{transform:translateY(-2px);border-color:var(--text3)}
+.home-card .icon{font-size:32px}
+.home-card .label{font-size:14px;font-weight:600}
+.home-card .sublabel{font-size:11px;color:var(--text2)}
+.home-card.morning{border-color:rgba(255,179,71,.2)}
+.home-card.morning:hover{border-color:var(--morning);background:rgba(255,179,71,.05)}
+.home-card.evening{border-color:rgba(123,104,238,.2)}
+.home-card.evening:hover{border-color:var(--evening);background:rgba(123,104,238,.05)}
+
+/* ========== FLOW SCREENS ========== */
+.flow-header{display:flex;align-items:center;gap:12px;margin-bottom:8px;flex-shrink:0}
+.back-btn{background:none;border:none;color:var(--text2);font-size:24px;cursor:pointer;padding:4px;
+  transition:var(--transition)}
+.back-btn:hover{color:var(--text)}
+.flow-title{font-size:16px;font-weight:600}
+.flow-accent{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.progress-bar{height:3px;background:var(--bg3);border-radius:4px;margin-bottom:32px;overflow:hidden;flex-shrink:0}
+.progress-fill{height:100%;border-radius:4px;transition:width .3s ease}
+.progress-fill.morning{background:var(--morning)}
+.progress-fill.evening{background:var(--evening)}
+
+.question-area{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;
+  text-align:center;gap:16px;padding:0 8px}
+.question-label{font-size:14px;color:var(--text2);font-weight:500}
+.question-title{font-size:22px;font-weight:700;line-height:1.3}
+
+/* Slider */
+.slider-value{font-size:72px;font-weight:800;line-height:1;margin:8px 0}
+.slider-value.morning{color:var(--morning)}
+.slider-value.evening{color:var(--evening)}
+input[type="range"]{-webkit-appearance:none;width:100%;max-width:300px;height:6px;
+  border-radius:3px;background:var(--bg3);outline:none;margin:8px 0}
+input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;
+  border-radius:50%;cursor:pointer;border:none}
+input[type="range"].morning::-webkit-slider-thumb{background:var(--morning)}
+input[type="range"].evening::-webkit-slider-thumb{background:var(--evening)}
+
+/* Number input */
+.number-row{display:flex;align-items:center;gap:20px}
+.number-btn{width:48px;height:48px;border-radius:50%;border:1px solid var(--bg3);
+  background:var(--bg2);color:var(--text);font-size:24px;cursor:pointer;transition:var(--transition);
+  display:flex;align-items:center;justify-content:center}
+.number-btn:hover{background:var(--bg3)}
+.number-display{font-size:48px;font-weight:800;min-width:80px;text-align:center}
+
+/* Typed number */
+.typed-input{background:var(--bg2);border:1px solid var(--bg3);border-radius:var(--radius-sm);
+  padding:16px;font-size:32px;font-weight:700;color:var(--text);text-align:center;width:160px;
+  outline:none;transition:var(--transition)}
+.typed-input:focus{border-color:var(--evening)}
+.typed-unit{font-size:14px;color:var(--text2);margin-top:4px}
+
+/* Combined inputs */
+.combined-row{display:flex;gap:24px;justify-content:center;flex-wrap:wrap}
+.combined-item{display:flex;flex-direction:column;align-items:center;gap:8px}
+.combined-label{font-size:13px;color:var(--text2);font-weight:500}
+
+/* Text + Voice */
+.text-area{width:100%;min-height:120px;background:var(--bg2);border:1px solid var(--bg3);
+  border-radius:var(--radius-sm);padding:14px;color:var(--text);font-size:15px;
+  font-family:inherit;resize:vertical;outline:none;transition:var(--transition)}
+.text-area:focus{border-color:var(--evening)}
+.voice-btn{background:var(--bg2);border:1px solid var(--bg3);border-radius:50%;width:48px;height:48px;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;transition:var(--transition);
+  font-size:20px;margin-top:8px}
+.voice-btn:hover{background:var(--bg3)}
+.voice-btn.recording{background:var(--red);border-color:var(--red);animation:pulse 1s infinite}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.1)}}
+
+/* Chips / Multi-select */
+.chips-grid{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:400px}
+.chip{padding:8px 16px;border-radius:20px;border:1px solid var(--bg3);background:var(--bg2);
+  color:var(--text2);font-size:13px;cursor:pointer;transition:var(--transition);white-space:nowrap}
+.chip:hover{border-color:var(--text3)}
+.chip.selected{background:var(--evening);border-color:var(--evening);color:#fff}
+.chip.morning.selected{background:var(--morning);border-color:var(--morning);color:#000}
+.chip.select-all{border-style:dashed}
+
+/* Sport duration inputs */
+.sport-durations{display:flex;flex-direction:column;gap:8px;margin-top:12px;width:100%;max-width:320px}
+.sport-dur-row{display:flex;align-items:center;justify-content:space-between;gap:8px;
+  background:var(--bg2);border:1px solid var(--bg3);border-radius:var(--radius-sm);padding:8px 12px}
+.sport-dur-row span{font-size:13px;color:var(--text2)}
+.sport-dur-input{width:60px;background:var(--bg3);border:none;border-radius:6px;padding:6px 8px;
+  color:var(--text);font-size:14px;text-align:center;outline:none}
+
+/* Custom supplement input */
+.custom-add-row{display:flex;gap:8px;margin-top:8px;width:100%;max-width:320px}
+.custom-add-input{flex:1;background:var(--bg2);border:1px solid var(--bg3);border-radius:20px;
+  padding:8px 14px;color:var(--text);font-size:13px;outline:none}
+.custom-add-btn{background:var(--evening);color:#fff;border:none;border-radius:20px;
+  padding:8px 16px;font-size:13px;cursor:pointer;font-weight:600}
+
+/* Select options */
+.select-options{display:flex;flex-direction:column;gap:8px;width:100%;max-width:320px}
+.select-opt{padding:14px 20px;border-radius:var(--radius-sm);border:1px solid var(--bg3);
+  background:var(--bg2);color:var(--text2);font-size:15px;cursor:pointer;transition:var(--transition);
+  text-align:center}
+.select-opt:hover{border-color:var(--text3)}
+.select-opt.selected{background:var(--evening);border-color:var(--evening);color:#fff}
+
+/* Navigation */
+.nav-row{display:flex;gap:12px;margin-top:auto;padding-top:24px;flex-shrink:0}
+.nav-btn{flex:1;padding:14px;border-radius:var(--radius-sm);font-size:15px;font-weight:600;
+  cursor:pointer;transition:var(--transition);text-align:center;border:none}
+.nav-btn.secondary{background:var(--bg2);border:1px solid var(--bg3);color:var(--text)}
+.nav-btn.secondary:hover{background:var(--bg3)}
+.nav-btn.primary{color:#fff}
+.nav-btn.primary.morning{background:var(--morning);color:#000}
+.nav-btn.primary.evening{background:var(--evening)}
+.nav-btn.primary:hover{opacity:.9}
+
+/* ========== SUMMARY ========== */
+.summary-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}
+.summary-item{background:var(--bg2);border:1px solid var(--bg3);border-radius:var(--radius-sm);
+  padding:12px;text-align:center}
+.summary-item .val{font-size:20px;font-weight:700}
+.summary-item .lbl{font-size:11px;color:var(--text2);margin-top:2px}
+.tags-row{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:12px 0}
+.tag{padding:4px 10px;border-radius:12px;font-size:11px;font-weight:600}
+.tag.green{background:rgba(76,175,80,.15);color:var(--green)}
+.tag.red{background:rgba(239,83,80,.15);color:var(--red)}
+.tag.blue{background:rgba(66,165,245,.15);color:var(--blue)}
+.tag.amber{background:rgba(255,179,71,.15);color:var(--morning)}
+.tag.purple{background:rgba(123,104,238,.15);color:var(--evening)}
+.save-status{text-align:center;color:var(--text2);font-size:13px;margin-top:8px;min-height:20px}
+
+/* ========== TRENDS ========== */
+.trends-header{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+.range-btn{padding:8px 16px;border-radius:20px;border:1px solid var(--bg3);background:var(--bg2);
+  color:var(--text2);font-size:13px;cursor:pointer;transition:var(--transition)}
+.range-btn:hover{border-color:var(--text3)}
+.range-btn.active{background:var(--evening);border-color:var(--evening);color:#fff}
+.chart-container{background:var(--bg2);border:1px solid var(--bg3);border-radius:var(--radius);
+  padding:16px;margin-bottom:16px}
+.chart-title{font-size:14px;font-weight:600;margin-bottom:12px}
+.chart-canvas{width:100%;height:200px}
+.correlation-cards{display:grid;grid-template-columns:1fr;gap:10px;margin-top:16px}
+.corr-card{background:var(--bg2);border:1px solid var(--bg3);border-radius:var(--radius-sm);padding:14px}
+.corr-card .corr-title{font-size:13px;color:var(--text2);margin-bottom:6px}
+.corr-card .corr-values{display:flex;gap:16px}
+.corr-card .corr-val{font-size:18px;font-weight:700}
+.corr-card .corr-label{font-size:11px;color:var(--text3)}
+.no-data-msg{text-align:center;color:var(--text3);padding:40px 0;font-size:14px}
+
+/* ========== IMPORT ========== */
+.import-zone{border:2px dashed var(--bg3);border-radius:var(--radius);padding:40px 20px;
+  text-align:center;cursor:pointer;transition:var(--transition);margin:16px 0}
+.import-zone:hover{border-color:var(--text3)}
+.import-zone .icon{font-size:40px;margin-bottom:8px}
+.import-zone p{color:var(--text2);font-size:14px}
+.import-progress{margin:16px 0}
+.import-progress-bar{height:6px;background:var(--bg3);border-radius:3px;overflow:hidden}
+.import-progress-fill{height:100%;background:var(--green);transition:width .3s ease}
+.import-status{text-align:center;color:var(--text2);font-size:13px;margin-top:8px}
+.date-picker-row{display:flex;gap:8px;align-items:center;justify-content:center;margin:12px 0}
+.date-input{background:var(--bg2);border:1px solid var(--bg3);border-radius:var(--radius-sm);
+  padding:10px 14px;color:var(--text);font-size:14px;outline:none}
+.date-input:focus{border-color:var(--evening)}
+
+/* ========== SETTINGS ========== */
+.settings-section{margin-bottom:24px}
+.settings-section h3{font-size:16px;font-weight:600;margin-bottom:12px}
+.setting-row{display:flex;align-items:center;justify-content:space-between;padding:12px 0;
+  border-bottom:1px solid var(--bg3)}
+.setting-row:last-child{border:none}
+.setting-label{font-size:14px}
+.setting-sublabel{font-size:12px;color:var(--text2)}
+.time-input{background:var(--bg2);border:1px solid var(--bg3);border-radius:8px;padding:8px 12px;
+  color:var(--text);font-size:14px;outline:none}
+.toggle{width:44px;height:24px;border-radius:12px;background:var(--bg3);cursor:pointer;
+  position:relative;transition:var(--transition)}
+.toggle.on{background:var(--evening)}
+.toggle::after{content:'';position:absolute;width:20px;height:20px;border-radius:50%;
+  background:#fff;top:2px;left:2px;transition:var(--transition)}
+.toggle.on::after{left:22px}
+
+/* ========== RESPONSIVE DESKTOP ========== */
+@media(min-width:768px){
+  .app{max-width:720px;padding:24px 40px 40px}
+  .home-grid{grid-template-columns:repeat(4,1fr)}
+  .summary-grid{grid-template-columns:repeat(3,1fr)}
+  .chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .correlation-cards{grid-template-columns:1fr 1fr 1fr}
+  .nav-btn{max-width:200px}
+  .nav-row{justify-content:center}
+  .question-area{padding:0 40px}
+}
+
+/* ========== TOAST ========== */
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--bg2);
+  border:1px solid var(--bg3);border-radius:var(--radius-sm);padding:12px 24px;font-size:14px;
+  box-shadow:0 8px 32px rgba(0,0,0,.3);z-index:200;opacity:0;transition:opacity .3s ease;
+  pointer-events:none}
+.toast.show{opacity:1}
+
+/* ========== LOADING ========== */
+.spinner{width:24px;height:24px;border:3px solid var(--bg3);border-top-color:var(--evening);
+  border-radius:50%;animation:spin .6s linear infinite;margin:0 auto}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<div class="app" id="app">
+  <!-- Auth Screen -->
+  <div class="screen active" id="auth-screen">
+    <div class="auth-container">
+      <div class="auth-logo">🩺</div>
+      <div class="auth-title">Health Logger</div>
+      <div class="auth-subtitle" id="auth-subtitle">Sign in to track your health</div>
+      <form class="auth-form" id="auth-form" autocomplete="on">
+        <div class="auth-name-row" id="auth-name-row">
+          <input class="auth-input" id="auth-name" type="text" placeholder="Display name" autocomplete="name">
+        </div>
+        <input class="auth-input" id="auth-email" type="email" placeholder="Email" autocomplete="email" required>
+        <input class="auth-input" id="auth-password" type="password" placeholder="Password" autocomplete="current-password" required>
+        <div class="auth-error" id="auth-error"></div>
+        <button class="auth-btn" type="submit" id="auth-btn">Sign In</button>
+        <div class="auth-forgot" id="auth-forgot">Forgot password?</div>
+        <div class="auth-toggle">
+          <span id="auth-mode-toggle"></span>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Home Screen -->
+  <div class="screen" id="home-screen">
+    <div class="top-bar">
+      <div class="top-bar-left">
+        <h1>Health Logger</h1>
+        <button class="lang-btn" id="lang-btn">EN</button>
+        <button class="theme-btn" id="theme-btn">🌙</button>
+      </div>
+      <div class="user-menu">
+        <div class="user-avatar" id="user-avatar"></div>
+        <div class="user-dropdown" id="user-dropdown">
+          <a href="#" id="menu-settings">⚙️ Settings</a>
+          <a href="#" id="menu-logout">🚪 Log out</a>
+        </div>
+      </div>
+    </div>
+    <div class="greeting" id="greeting"></div>
+    <div class="home-grid">
+      <div class="home-card morning" onclick="startFlow('morning')">
+        <div class="icon">🌅</div>
+        <div class="label" data-t="morning_checkin">Morning Check-in</div>
+        <div class="sublabel" data-t="morning_sub">~2 min</div>
+      </div>
+      <div class="home-card evening" onclick="startFlow('evening')">
+        <div class="icon">🌙</div>
+        <div class="label" data-t="evening_review">Evening Review</div>
+        <div class="sublabel" data-t="evening_sub">~5 min</div>
+      </div>
+      <div class="home-card" onclick="showScreen('trends-screen')">
+        <div class="icon">📊</div>
+        <div class="label" data-t="trends">Trends</div>
+        <div class="sublabel" data-t="trends_sub">Charts & insights</div>
+      </div>
+      <div class="home-card" onclick="showScreen('import-screen')">
+        <div class="icon">❤️</div>
+        <div class="label" data-t="import_health">Import Health</div>
+        <div class="sublabel" data-t="import_sub">Apple Health XML</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Flow Screen (dynamic) -->
+  <div class="screen" id="flow-screen">
+    <div class="flow-header">
+      <button class="back-btn" onclick="flowBack()">←</button>
+      <span class="flow-accent" id="flow-accent"></span>
+      <span class="flow-title" id="flow-title"></span>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+    <div class="question-area" id="question-area"></div>
+    <div class="nav-row" id="nav-row"></div>
+  </div>
+
+  <!-- Summary Screen -->
+  <div class="screen" id="summary-screen">
+    <div class="flow-header">
+      <button class="back-btn" onclick="flowBack()">←</button>
+      <span class="flow-accent" id="summary-accent"></span>
+      <span class="flow-title" id="summary-title"></span>
+    </div>
+    <div id="summary-content"></div>
+    <div class="tags-row" id="tags-row"></div>
+    <div class="save-status" id="save-status"></div>
+    <div class="nav-row">
+      <button class="nav-btn secondary" onclick="flowBack()" data-t="back">Back</button>
+      <button class="nav-btn primary" id="save-btn" onclick="saveEntry()" data-t="save">Save Entry</button>
+    </div>
+  </div>
+
+  <!-- Trends Screen -->
+  <div class="screen" id="trends-screen">
+    <div class="flow-header">
+      <button class="back-btn" onclick="showScreen('home-screen')">←</button>
+      <span class="flow-title" data-t="trends">Trends</span>
+    </div>
+    <div class="trends-header">
+      <button class="range-btn active" onclick="setRange('7d',this)">7 Days</button>
+      <button class="range-btn" onclick="setRange('30d',this)">30 Days</button>
+      <button class="range-btn" onclick="setRange('all',this)" data-t="all_time">All Time</button>
+    </div>
+    <div id="trends-content">
+      <div class="no-data-msg"><div class="spinner"></div></div>
+    </div>
+  </div>
+
+  <!-- Import Screen -->
+  <div class="screen" id="import-screen">
+    <div class="flow-header">
+      <button class="back-btn" onclick="showScreen('home-screen')">←</button>
+      <span class="flow-title" data-t="import_health">Import Health Data</span>
+    </div>
+    <div class="date-picker-row">
+      <label style="font-size:14px;color:var(--text2)" data-t="select_date">Select date:</label>
+      <input type="date" class="date-input" id="import-date">
+    </div>
+    <div class="import-zone" id="import-zone" onclick="document.getElementById('import-file').click()">
+      <div class="icon">📁</div>
+      <p data-t="import_hint">Tap to upload Apple Health export.xml</p>
+      <input type="file" id="import-file" accept=".xml" style="display:none" onchange="handleHealthImport(this)">
+    </div>
+    <div class="import-progress" style="display:none" id="import-progress">
+      <div class="import-progress-bar"><div class="import-progress-fill" id="import-progress-fill"></div></div>
+      <div class="import-status" id="import-status"></div>
+    </div>
+    <div id="import-results" style="margin-top:16px"></div>
+  </div>
+
+  <!-- Settings Screen -->
+  <div class="screen" id="settings-screen">
+    <div class="flow-header">
+      <button class="back-btn" onclick="showScreen('home-screen')">←</button>
+      <span class="flow-title" data-t="settings">Settings</span>
+    </div>
+    <div class="settings-section">
+      <h3 data-t="notifications">Notifications</h3>
+      <div class="setting-row">
+        <div>
+          <div class="setting-label" data-t="morning_reminder">Morning Reminder</div>
+          <div class="setting-sublabel" data-t="morning_reminder_sub">Daily check-in prompt</div>
+        </div>
+        <input type="time" class="time-input" id="morning-time" value="07:30">
+      </div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-label" data-t="evening_reminder">Evening Reminder</div>
+          <div class="setting-sublabel" data-t="evening_reminder_sub">Daily review prompt</div>
+        </div>
+        <input type="time" class="time-input" id="evening-time" value="22:00">
+      </div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-label" data-t="push_notif">Push Notifications</div>
+          <div class="setting-sublabel" data-t="push_sub">Requires PWA install</div>
+        </div>
+        <div class="toggle" id="notif-toggle" onclick="toggleNotifications()"></div>
+      </div>
+    </div>
+    <div class="settings-section">
+      <h3 data-t="display_name">Display Name</h3>
+      <div class="setting-row">
+        <input class="auth-input" id="settings-name" type="text" placeholder="Your name" style="max-width:240px">
+        <button class="nav-btn primary evening" style="padding:10px 16px;flex:none" onclick="updateDisplayName()" data-t="save_btn">Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script type="module">
+// ========== SUPABASE CONFIG ==========
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+const SUPABASE_URL = 'https://qsfttmbapbzwnevzrqhy.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_WvZqv682jWQ6S8WbpDBXhA_HfC_0KhF';
+
+const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+// ========== GLOBAL STATE ==========
+const state = {
+  user: null,
+  profile: null,
+  lang: 'en',
+  theme: 'dark',
+  mode: null, // 'morning' | 'evening'
+  step: 0,
+  data: {},
+  draft: null,
+  trendsRange: '7d',
+  charts: {}
+};
+
+// ========== i18n ==========
+const T = {
+  en: {
+    morning_checkin:'Morning Check-in', evening_review:'Evening Review',
+    trends:'Trends', import_health:'Import Health Data',
+    morning_sub:'~2 min', evening_sub:'~5 min', trends_sub:'Charts & insights', import_sub:'Apple Health XML',
+    back:'Back', next:'Next', save:'Save Entry', save_btn:'Save', saving:'Saving...', saved:'Saved!',
+    sleep_quality:'Sleep Quality', energy_level:'Energy Level', stress_level:'Stress Level',
+    intention:'Intention', reflection:'Reflection',
+    how_sleep:'How did you sleep?', how_energy:'How is your energy?', how_stress:'How stressed are you?',
+    set_intention:'Set your intention for today', write_reflection:'Reflect on your day',
+    sport:'Sport & Exercise', sport_q:'What did you do today?',
+    study_work:'Study & Work', study_q:'Hours spent',
+    screen_social:'Screen & Social Media', screen_q:'Hours of screen time',
+    caffeine_alcohol:'Caffeine & Alcohol', caffeine_q:'Caffeine intake (mg)',
+    supplements:'Supplements', suppl_q:'What did you take today?',
+    meals_hydration:'Meals & Hydration', meals_q:'Rate your meals & hydration',
+    social_contact:'Social Contact', social_q:'How social was your day?',
+    none:'None', light:'Light', moderate:'Moderate', rich:'Rich',
+    meals_quality:'Meals Quality', hydration:'Hydration',
+    alcohol:'Alcohol', no_alcohol:'None', low:'Low', moderate_alc:'Moderate', high:'High',
+    select_all:'Select All', add_custom:'Add Custom', minutes:'min',
+    settings:'Settings', notifications:'Notifications',
+    morning_reminder:'Morning Reminder', evening_reminder:'Evening Reminder',
+    morning_reminder_sub:'Daily check-in prompt', evening_reminder_sub:'Daily review prompt',
+    push_notif:'Push Notifications', push_sub:'Requires PWA install',
+    display_name:'Display Name',
+    select_date:'Select date:', import_hint:'Tap to upload Apple Health export.xml',
+    all_time:'All Time', no_data:'No entries yet. Start tracking!',
+    study_hours:'Study', screen_time:'Screen', social_media:'Social Media',
+    sport_duration:'Sport', work_hours:'Work',
+    greeting_morning:'Good morning', greeting_afternoon:'Good afternoon', greeting_evening:'Good evening',
+    voice_hint:'Tap mic to dictate',
+    correlation_sleep_sport:'Sleep on sport vs rest days',
+    correlation_energy_screen:'Energy on low vs high screen days',
+    correlation_hrv_study:'HRV on light vs heavy study days',
+    sport_days:'Sport days', rest_days:'Rest days',
+    low_screen:'Low screen', high_screen:'High screen',
+    light_study:'Light study', heavy_study:'Heavy study',
+    resting_hr:'Resting HR', hrv_label:'HRV', sleep_duration:'Sleep Duration',
+    steps:'Steps', active_cal:'Active Calories', spo2:'SpO2',
+    import_parsing:'Parsing...', import_done:'Import complete!',
+    summary:'Summary', bevel_tags:'Bevel Tags'
+  },
+  de: {
+    morning_checkin:'Morgen Check-in', evening_review:'Abend-Review',
+    trends:'Trends', import_health:'Health-Daten importieren',
+    morning_sub:'~2 Min', evening_sub:'~5 Min', trends_sub:'Charts & Insights', import_sub:'Apple Health XML',
+    back:'Zurück', next:'Weiter', save:'Eintrag speichern', save_btn:'Speichern', saving:'Speichern...', saved:'Gespeichert!',
+    sleep_quality:'Schlafqualität', energy_level:'Energielevel', stress_level:'Stresslevel',
+    intention:'Intention', reflection:'Reflexion',
+    how_sleep:'Wie hast du geschlafen?', how_energy:'Wie ist dein Energielevel?', how_stress:'Wie gestresst bist du?',
+    set_intention:'Setze deine Intention für heute', write_reflection:'Reflektiere deinen Tag',
+    sport:'Sport & Bewegung', sport_q:'Was hast du heute gemacht?',
+    study_work:'Lernen & Arbeit', study_q:'Stunden',
+    screen_social:'Bildschirm & Social Media', screen_q:'Bildschirmzeit in Stunden',
+    caffeine_alcohol:'Koffein & Alkohol', caffeine_q:'Koffeinaufnahme (mg)',
+    supplements:'Nahrungsergänzung', suppl_q:'Was hast du heute genommen?',
+    meals_hydration:'Mahlzeiten & Hydration', meals_q:'Bewerte Mahlzeiten & Hydration',
+    social_contact:'Sozialer Kontakt', social_q:'Wie sozial war dein Tag?',
+    none:'Keiner', light:'Leicht', moderate:'Moderat', rich:'Intensiv',
+    meals_quality:'Mahlzeiten-Qualität', hydration:'Hydration',
+    alcohol:'Alkohol', no_alcohol:'Kein', low:'Wenig', moderate_alc:'Moderat', high:'Viel',
+    select_all:'Alle auswählen', add_custom:'Eigene hinzufügen', minutes:'Min',
+    settings:'Einstellungen', notifications:'Benachrichtigungen',
+    morning_reminder:'Morgen-Erinnerung', evening_reminder:'Abend-Erinnerung',
+    morning_reminder_sub:'Täglicher Check-in', evening_reminder_sub:'Täglicher Review',
+    push_notif:'Push-Benachrichtigungen', push_sub:'PWA-Installation nötig',
+    display_name:'Anzeigename',
+    select_date:'Datum wählen:', import_hint:'Tippe um Apple Health export.xml hochzuladen',
+    all_time:'Gesamt', no_data:'Noch keine Einträge. Starte jetzt!',
+    study_hours:'Lernen', screen_time:'Bildschirm', social_media:'Social Media',
+    sport_duration:'Sport', work_hours:'Arbeit',
+    greeting_morning:'Guten Morgen', greeting_afternoon:'Guten Nachmittag', greeting_evening:'Guten Abend',
+    voice_hint:'Tippe auf Mikrofon zum Diktieren',
+    correlation_sleep_sport:'Schlaf an Sport- vs Ruhetagen',
+    correlation_energy_screen:'Energie bei wenig vs viel Bildschirmzeit',
+    correlation_hrv_study:'HRV bei wenig vs viel Lernen',
+    sport_days:'Sporttage', rest_days:'Ruhetage',
+    low_screen:'Wenig Bildschirm', high_screen:'Viel Bildschirm',
+    light_study:'Wenig Lernen', heavy_study:'Viel Lernen',
+    resting_hr:'Ruhepuls', hrv_label:'HRV', sleep_duration:'Schlafdauer',
+    steps:'Schritte', active_cal:'Aktive Kalorien', spo2:'SpO2',
+    import_parsing:'Wird analysiert...', import_done:'Import abgeschlossen!',
+    summary:'Zusammenfassung', bevel_tags:'Bevel Tags'
+  }
+};
+
+function t(key) { return (T[state.lang] || T.en)[key] || (T.en)[key] || key; }
+
+function applyTranslations() {
+  document.querySelectorAll('[data-t]').forEach(el => {
+    el.textContent = t(el.dataset.t);
+  });
+}
+
+// ========== SCREEN MANAGEMENT ==========
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  const screen = document.getElementById(id);
+  if (screen) screen.classList.add('active');
+  if (id === 'home-screen') updateGreeting();
+  if (id === 'trends-screen') loadTrends();
+}
+window.showScreen = showScreen;
+
+// ========== AUTH ==========
+let authMode = 'login';
+
+function updateAuthUI() {
+  const nameRow = document.getElementById('auth-name-row');
+  const btn = document.getElementById('auth-btn');
+  const toggle = document.getElementById('auth-mode-toggle');
+  const subtitle = document.getElementById('auth-subtitle');
+  const pwField = document.getElementById('auth-password');
+
+  if (authMode === 'signup') {
+    nameRow.classList.add('show');
+    btn.textContent = 'Sign Up';
+    toggle.textContent = 'Already have an account? Sign In';
+    subtitle.textContent = 'Create your account';
+    pwField.setAttribute('autocomplete', 'new-password');
+  } else {
+    nameRow.classList.remove('show');
+    btn.textContent = 'Sign In';
+    toggle.textContent = "Don't have an account? Sign Up";
+    subtitle.textContent = 'Sign in to track your health';
+    pwField.setAttribute('autocomplete', 'current-password');
+  }
+}
+
+document.getElementById('auth-mode-toggle').addEventListener('click', () => {
+  authMode = authMode === 'login' ? 'signup' : 'login';
+  document.getElementById('auth-error').textContent = '';
+  updateAuthUI();
+});
+
+document.getElementById('auth-forgot').addEventListener('click', async () => {
+  const email = document.getElementById('auth-email').value.trim();
+  if (!email) {
+    document.getElementById('auth-error').textContent = 'Enter your email first';
+    return;
+  }
+  const { error } = await supabase.auth.resetPasswordForEmail(email);
+  if (error) {
+    document.getElementById('auth-error').textContent = error.message;
+  } else {
+    document.getElementById('auth-error').style.color = 'var(--green)';
+    document.getElementById('auth-error').textContent = 'Password reset email sent!';
+  }
+});
+
+document.getElementById('auth-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const email = document.getElementById('auth-email').value.trim();
+  const password = document.getElementById('auth-password').value;
+  const errEl = document.getElementById('auth-error');
+  const btn = document.getElementById('auth-btn');
+  errEl.textContent = '';
+  errEl.style.color = 'var(--red)';
+  btn.disabled = true;
+
+  try {
+    if (authMode === 'signup') {
+      const name = document.getElementById('auth-name').value.trim();
+      const { data, error } = await supabase.auth.signUp({
+        email, password,
+        options: { data: { display_name: name || email.split('@')[0] } }
+      });
+      if (error) throw error;
+      if (data.user && !data.session) {
+        errEl.style.color = 'var(--green)';
+        errEl.textContent = 'Check your email for confirmation link!';
+        btn.disabled = false;
+        return;
+      }
+    } else {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+    }
+  } catch (err) {
+    errEl.textContent = err.message;
+    btn.disabled = false;
+  }
+});
+
+// ========== SESSION MANAGEMENT ==========
+async function loadProfile() {
+  if (!state.user) return;
+  const { data } = await supabase.from('profiles').select('*').eq('id', state.user.id).single();
+  if (data) {
+    state.profile = data;
+    state.lang = data.language || 'en';
+    state.theme = data.theme || 'dark';
+    document.documentElement.setAttribute('data-theme', state.theme);
+    document.getElementById('lang-btn').textContent = state.lang.toUpperCase();
+    document.getElementById('theme-btn').textContent = state.theme === 'dark' ? '🌙' : '☀️';
+    const avatar = document.getElementById('user-avatar');
+    avatar.textContent = (data.display_name || state.user.email || '?')[0].toUpperCase();
+    applyTranslations();
+  }
+}
+
+async function initSession() {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (session?.user) {
+    state.user = session.user;
+    await loadProfile();
+    showScreen('home-screen');
+  } else {
+    showScreen('auth-screen');
+    updateAuthUI();
+  }
+}
+
+supabase.auth.onAuthStateChange(async (event, session) => {
+  if (event === 'SIGNED_IN' && session?.user) {
+    state.user = session.user;
+    await loadProfile();
+    showScreen('home-screen');
+  } else if (event === 'SIGNED_OUT') {
+    state.user = null;
+    state.profile = null;
+    showScreen('auth-screen');
+  }
+});
+
+// ========== USER MENU ==========
+document.getElementById('user-avatar').addEventListener('click', (e) => {
+  e.stopPropagation();
+  document.getElementById('user-dropdown').classList.toggle('show');
+});
+document.addEventListener('click', () => document.getElementById('user-dropdown').classList.remove('show'));
+
+document.getElementById('menu-settings').addEventListener('click', (e) => {
+  e.preventDefault();
+  document.getElementById('user-dropdown').classList.remove('show');
+  if (state.profile) document.getElementById('settings-name').value = state.profile.display_name || '';
+  showScreen('settings-screen');
+});
+
+document.getElementById('menu-logout').addEventListener('click', async (e) => {
+  e.preventDefault();
+  document.getElementById('user-dropdown').classList.remove('show');
+  await supabase.auth.signOut();
+});
+
+// ========== LANG & THEME ==========
+document.getElementById('lang-btn').addEventListener('click', async () => {
+  state.lang = state.lang === 'en' ? 'de' : 'en';
+  document.getElementById('lang-btn').textContent = state.lang.toUpperCase();
+  applyTranslations();
+  if (state.user) {
+    await supabase.from('profiles').update({ language: state.lang }).eq('id', state.user.id);
+  }
+});
+
+document.getElementById('theme-btn').addEventListener('click', async () => {
+  state.theme = state.theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', state.theme);
+  document.getElementById('theme-btn').textContent = state.theme === 'dark' ? '🌙' : '☀️';
+  if (state.user) {
+    await supabase.from('profiles').update({ theme: state.theme }).eq('id', state.user.id);
+  }
+});
+
+// ========== SETTINGS ==========
+async function updateDisplayName() {
+  const name = document.getElementById('settings-name').value.trim();
+  if (!name) return;
+  await supabase.from('profiles').update({ display_name: name }).eq('id', state.user.id);
+  state.profile.display_name = name;
+  document.getElementById('user-avatar').textContent = name[0].toUpperCase();
+  toast(t('saved'));
+}
+window.updateDisplayName = updateDisplayName;
+
+async function toggleNotifications() {
+  const toggle = document.getElementById('notif-toggle');
+  if (toggle.classList.contains('on')) {
+    toggle.classList.remove('on');
+    return;
+  }
+  if ('Notification' in window) {
+    const perm = await Notification.requestPermission();
+    if (perm === 'granted') {
+      toggle.classList.add('on');
+      registerServiceWorker();
+    }
+  }
+}
+window.toggleNotifications = toggleNotifications;
+
+// ========== GREETING ==========
+function updateGreeting() {
+  const h = new Date().getHours();
+  let greetKey = 'greeting_evening';
+  if (h < 12) greetKey = 'greeting_morning';
+  else if (h < 18) greetKey = 'greeting_afternoon';
+  const name = state.profile?.display_name || state.user?.email?.split('@')[0] || '';
+  const el = document.getElementById('greeting');
+  el.innerHTML = `<h2>${t(greetKey)}${name ? ', ' + name : ''}</h2>
+    <p>${new Date().toLocaleDateString(state.lang === 'de' ? 'de-DE' : 'en-US', {weekday:'long',month:'long',day:'numeric'})}</p>`;
+}
+
+// ========== FLOW DEFINITIONS ==========
+const MORNING_STEPS = [
+  { key:'sleepQuality', type:'slider', titleKey:'sleep_quality', qKey:'how_sleep', min:1, max:10, default:7 },
+  { key:'energyLevel', type:'slider', titleKey:'energy_level', qKey:'how_energy', min:1, max:10, default:7 },
+  { key:'stressLevel', type:'slider', titleKey:'stress_level', qKey:'how_stress', min:1, max:10, default:3 },
+  { key:'intention', type:'text', titleKey:'intention', qKey:'set_intention' }
+];
+
+const EVENING_STEPS = [
+  { key:'energyLevel', type:'slider', titleKey:'energy_level', qKey:'how_energy', min:1, max:10, default:7 },
+  { key:'sportTypes', type:'sport', titleKey:'sport', qKey:'sport_q' },
+  { key:'studyScreen', type:'combined_number', titleKey:'study_work',
+    fields:[
+      {key:'studyHours', label:'study_hours', unit:'h', min:0, max:16, step:0.5, default:0},
+      {key:'screenTime', label:'screen_time', unit:'h', min:0, max:24, step:0.5, default:0}
+    ]
+  },
+  { key:'socialMediaCaffeine', type:'combined_number', titleKey:'screen_social',
+    fields:[
+      {key:'socialMedia', label:'social_media', unit:'h', min:0, max:16, step:0.5, default:0},
+      {key:'caffeineMg', label:'caffeine_alcohol', unit:'mg', min:0, max:1000, step:50, default:0}
+    ]
+  },
+  { key:'alcohol', type:'select', titleKey:'alcohol', qKey:'caffeine_q',
+    options:['no_alcohol','low','moderate_alc','high'] },
+  { key:'supplements', type:'supplements', titleKey:'supplements', qKey:'suppl_q' },
+  { key:'mealsHydration', type:'combined_select', titleKey:'meals_hydration', qKey:'meals_q',
+    fields:[
+      {key:'mealsQuality', label:'meals_quality', type:'slider', min:1, max:10, default:7},
+      {key:'hydration', label:'hydration', type:'select', options:['low','moderate','high']}
+    ]
+  },
+  { key:'socialContact', type:'select', titleKey:'social_contact', qKey:'social_q',
+    options:['none','light','moderate','rich'] },
+  { key:'reflection', type:'text', titleKey:'reflection', qKey:'write_reflection' }
+];
+
+const SPORTS = ['Volleyball','Padel','Gym','Running','Cycling','Swimming','Yoga','Walking','Hiking','Basketball','Football','Tennis','Other'];
+const DEFAULT_SUPPLEMENTS = ['Vitamin D','Omega-3','Magnesium','Zinc','Vitamin C','Iron','B-Complex','Probiotics','Creatine','Ashwagandha','Collagen','Melatonin','Electrolytes'];
+
+// ========== FLOW ENGINE ==========
+function getSteps() { return state.mode === 'morning' ? MORNING_STEPS : EVENING_STEPS; }
+function getAccentClass() { return state.mode || 'evening'; }
+
+function startFlow(mode) {
+  state.mode = mode;
+  state.step = 0;
+  state.data = {};
+  // Try restore draft
+  const draftKey = `draft_${state.user.id}_${mode}`;
+  const saved = localStorage.getItem(draftKey);
+  if (saved) {
+    try {
+      const d = JSON.parse(saved);
+      if (Date.now() - d._ts < 12*3600000) { state.data = d; delete state.data._ts; }
+      else localStorage.removeItem(draftKey);
+    } catch(e) { localStorage.removeItem(draftKey); }
+  }
+  renderStep();
+  showScreen('flow-screen');
+}
+window.startFlow = startFlow;
+
+function saveDraft() {
+  if (!state.user || !state.mode) return;
+  const key = `draft_${state.user.id}_${state.mode}`;
+  localStorage.setItem(key, JSON.stringify({...state.data, _ts: Date.now()}));
+}
+
+function renderStep() {
+  const steps = getSteps();
+  const step = steps[state.step];
+  if (!step) { renderSummary(); return; }
+
+  const accent = getAccentClass();
+  document.getElementById('flow-accent').style.background = accent === 'morning' ? 'var(--morning)' : 'var(--evening)';
+  document.getElementById('flow-title').textContent = t(step.titleKey);
+  const pct = ((state.step + 1) / (steps.length + 1)) * 100;
+  const fill = document.getElementById('progress-fill');
+  fill.style.width = pct + '%';
+  fill.className = 'progress-fill ' + accent;
+
+  const area = document.getElementById('question-area');
+  area.innerHTML = '';
+
+  if (step.type === 'slider') {
+    const val = state.data[step.key] ?? step.default;
+    area.innerHTML = `
+      <div class="question-label">${t(step.qKey)}</div>
+      <div class="slider-value ${accent}" id="slider-val">${val}</div>
+      <input type="range" class="${accent}" min="${step.min}" max="${step.max}" value="${val}" id="slider-input">`;
+    const inp = document.getElementById('slider-input');
+    const display = document.getElementById('slider-val');
+    inp.addEventListener('input', () => {
+      display.textContent = inp.value;
+      state.data[step.key] = parseInt(inp.value);
+      saveDraft();
+    });
+    state.data[step.key] = val;
+  }
+  else if (step.type === 'text') {
+    const val = state.data[step.key] || '';
+    area.innerHTML = `
+      <div class="question-label">${t(step.qKey)}</div>
+      <textarea class="text-area" id="text-input" rows="5" placeholder="${t('voice_hint')}">${val}</textarea>
+      <button class="voice-btn" id="voice-btn" title="Voice input">🎤</button>`;
+    document.getElementById('text-input').addEventListener('input', (e) => {
+      state.data[step.key] = e.target.value;
+      saveDraft();
+    });
+    document.getElementById('voice-btn').addEventListener('click', () => startVoice(step.key));
+  }
+  else if (step.type === 'sport') {
+    const selected = state.data.sportTypes || [];
+    const durations = state.data.sportDurations || {};
+    let html = `<div class="question-label">${t(step.qKey)}</div><div class="chips-grid">`;
+    SPORTS.forEach(s => {
+      html += `<div class="chip ${accent} ${selected.includes(s)?'selected':''}" data-sport="${s}">${s}</div>`;
+    });
+    html += `</div><div class="sport-durations" id="sport-durations"></div>`;
+    area.innerHTML = html;
+    area.querySelectorAll('.chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        const name = chip.dataset.sport;
+        chip.classList.toggle('selected');
+        const sel = state.data.sportTypes || [];
+        if (sel.includes(name)) state.data.sportTypes = sel.filter(s=>s!==name);
+        else { sel.push(name); state.data.sportTypes = sel; }
+        renderSportDurations();
+        saveDraft();
+      });
+    });
+    renderSportDurations();
+  }
+  else if (step.type === 'combined_number') {
+    let html = `<div class="question-label">${t(step.titleKey)}</div><div class="combined-row">`;
+    step.fields.forEach(f => {
+      const val = state.data[f.key] ?? f.default;
+      state.data[f.key] = val;
+      html += `<div class="combined-item">
+        <div class="combined-label">${t(f.label)}</div>
+        <div class="number-row">
+          <button class="number-btn" data-key="${f.key}" data-dir="-1">−</button>
+          <div class="number-display" id="num-${f.key}">${val}</div>
+          <button class="number-btn" data-key="${f.key}" data-dir="1">+</button>
+        </div>
+        <div class="typed-unit">${f.unit}</div>
+      </div>`;
+    });
+    html += `</div>`;
+    area.innerHTML = html;
+    area.querySelectorAll('.number-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const k = btn.dataset.key;
+        const dir = parseInt(btn.dataset.dir);
+        const field = step.fields.find(f=>f.key===k);
+        let val = (state.data[k] ?? field.default) + dir * field.step;
+        val = Math.max(field.min, Math.min(field.max, val));
+        val = Math.round(val * 10) / 10;
+        state.data[k] = val;
+        document.getElementById('num-'+k).textContent = val;
+        saveDraft();
+      });
+    });
+  }
+  else if (step.type === 'select') {
+    const val = state.data[step.key] || '';
+    let html = `<div class="question-label">${t(step.qKey || step.titleKey)}</div><div class="select-options">`;
+    step.options.forEach(o => {
+      html += `<div class="select-opt ${val===o?'selected':''}" data-val="${o}">${t(o)}</div>`;
+    });
+    html += `</div>`;
+    area.innerHTML = html;
+    area.querySelectorAll('.select-opt').forEach(opt => {
+      opt.addEventListener('click', () => {
+        area.querySelectorAll('.select-opt').forEach(o=>o.classList.remove('selected'));
+        opt.classList.add('selected');
+        state.data[step.key] = opt.dataset.val;
+        saveDraft();
+      });
+    });
+  }
+  else if (step.type === 'supplements') {
+    const selected = state.data.supplements || [];
+    let html = `<div class="question-label">${t(step.qKey)}</div><div class="chips-grid">`;
+    html += `<div class="chip select-all ${accent}" id="select-all-suppl">${t('select_all')}</div>`;
+    DEFAULT_SUPPLEMENTS.forEach(s => {
+      html += `<div class="chip ${accent} suppl-chip ${selected.includes(s)?'selected':''}" data-suppl="${s}">${s}</div>`;
+    });
+    // custom supplements
+    (state.data.customSupplements || []).forEach(s => {
+      html += `<div class="chip ${accent} suppl-chip ${selected.includes(s)?'selected':''}" data-suppl="${s}">${s}</div>`;
+    });
+    html += `</div>`;
+    html += `<div class="custom-add-row">
+      <input class="custom-add-input" id="custom-suppl-input" placeholder="${t('add_custom')}">
+      <button class="custom-add-btn" id="custom-suppl-btn">+</button>
+    </div>`;
+    area.innerHTML = html;
+
+    function bindSupplChips() {
+      area.querySelectorAll('.suppl-chip').forEach(chip => {
+        chip.addEventListener('click', () => {
+          const name = chip.dataset.suppl;
+          chip.classList.toggle('selected');
+          const sel = state.data.supplements || [];
+          if (sel.includes(name)) state.data.supplements = sel.filter(s=>s!==name);
+          else { sel.push(name); state.data.supplements = sel; }
+          saveDraft();
+        });
+      });
+    }
+    bindSupplChips();
+
+    document.getElementById('select-all-suppl').addEventListener('click', () => {
+      const all = [...DEFAULT_SUPPLEMENTS, ...(state.data.customSupplements || [])];
+      const allSelected = all.every(s => (state.data.supplements||[]).includes(s));
+      if (allSelected) {
+        state.data.supplements = [];
+        area.querySelectorAll('.suppl-chip').forEach(c=>c.classList.remove('selected'));
+      } else {
+        state.data.supplements = [...all];
+        area.querySelectorAll('.suppl-chip').forEach(c=>c.classList.add('selected'));
+      }
+      saveDraft();
+    });
+
+    document.getElementById('custom-suppl-btn').addEventListener('click', () => {
+      const inp = document.getElementById('custom-suppl-input');
+      const name = inp.value.trim();
+      if (!name) return;
+      if (!state.data.customSupplements) state.data.customSupplements = [];
+      if (!state.data.customSupplements.includes(name)) {
+        state.data.customSupplements.push(name);
+        const grid = area.querySelector('.chips-grid');
+        const chip = document.createElement('div');
+        chip.className = `chip ${accent} suppl-chip`;
+        chip.dataset.suppl = name;
+        chip.textContent = name;
+        grid.appendChild(chip);
+        bindSupplChips();
+      }
+      inp.value = '';
+      saveDraft();
+    });
+  }
+  else if (step.type === 'combined_select') {
+    let html = `<div class="question-label">${t(step.qKey)}</div><div style="width:100%;max-width:360px">`;
+    step.fields.forEach(f => {
+      if (f.type === 'slider') {
+        const val = state.data[f.key] ?? f.default;
+        state.data[f.key] = val;
+        html += `<div style="margin-bottom:20px">
+          <div class="combined-label">${t(f.label)}</div>
+          <div class="slider-value ${accent}" id="cs-val-${f.key}" style="font-size:36px">${val}</div>
+          <input type="range" class="${accent}" min="${f.min}" max="${f.max}" value="${val}" id="cs-slider-${f.key}">
+        </div>`;
+      } else if (f.type === 'select') {
+        const val = state.data[f.key] || '';
+        html += `<div style="margin-bottom:20px">
+          <div class="combined-label">${t(f.label)}</div>
+          <div class="select-options" id="cs-select-${f.key}">`;
+        f.options.forEach(o => {
+          html += `<div class="select-opt ${val===o?'selected':''}" data-val="${o}" data-field="${f.key}">${t(o)}</div>`;
+        });
+        html += `</div></div>`;
+      }
+    });
+    html += `</div>`;
+    area.innerHTML = html;
+
+    step.fields.forEach(f => {
+      if (f.type === 'slider') {
+        const slider = document.getElementById('cs-slider-'+f.key);
+        const display = document.getElementById('cs-val-'+f.key);
+        slider.addEventListener('input', () => {
+          display.textContent = slider.value;
+          state.data[f.key] = parseInt(slider.value);
+          saveDraft();
+        });
+      } else if (f.type === 'select') {
+        document.querySelectorAll(`#cs-select-${f.key} .select-opt`).forEach(opt => {
+          opt.addEventListener('click', () => {
+            document.querySelectorAll(`#cs-select-${f.key} .select-opt`).forEach(o=>o.classList.remove('selected'));
+            opt.classList.add('selected');
+            state.data[f.key] = opt.dataset.val;
+            saveDraft();
+          });
+        });
+      }
+    });
+  }
+
+  // Nav buttons
+  const nav = document.getElementById('nav-row');
+  nav.innerHTML = `
+    ${state.step > 0 ? `<button class="nav-btn secondary" onclick="flowPrev()">${t('back')}</button>` : ''}
+    <button class="nav-btn primary ${accent}" onclick="flowNext()">${t('next')}</button>`;
+}
+
+function renderSportDurations() {
+  const container = document.getElementById('sport-durations');
+  if (!container) return;
+  const selected = state.data.sportTypes || [];
+  const durations = state.data.sportDurations || {};
+  if (!selected.length) { container.innerHTML = ''; return; }
+  let html = '';
+  selected.forEach(s => {
+    const dur = durations[s] || 30;
+    html += `<div class="sport-dur-row">
+      <span>${s}</span>
+      <div style="display:flex;align-items:center;gap:4px">
+        <input class="sport-dur-input" type="number" value="${dur}" min="0" max="600" data-sport="${s}">
+        <span style="font-size:12px;color:var(--text3)">${t('minutes')}</span>
+      </div>
+    </div>`;
+  });
+  container.innerHTML = html;
+  container.querySelectorAll('.sport-dur-input').forEach(inp => {
+    inp.addEventListener('input', () => {
+      if (!state.data.sportDurations) state.data.sportDurations = {};
+      state.data.sportDurations[inp.dataset.sport] = parseInt(inp.value) || 0;
+      saveDraft();
+    });
+  });
+}
+
+function flowNext() {
+  state.step++;
+  const steps = getSteps();
+  if (state.step >= steps.length) { renderSummary(); return; }
+  renderStep();
+}
+window.flowNext = flowNext;
+
+function flowPrev() {
+  if (state.step > 0) { state.step--; renderStep(); }
+  else { showScreen('home-screen'); }
+}
+window.flowPrev = flowPrev;
+
+function flowBack() {
+  if (document.getElementById('summary-screen').classList.contains('active')) {
+    state.step = getSteps().length - 1;
+    renderStep();
+    showScreen('flow-screen');
+  } else {
+    flowPrev();
+  }
+}
+window.flowBack = flowBack;
+
+// ========== SUMMARY ==========
+function generateBevelTags(d, mode) {
+  const tags = [];
+  if (d.sleepQuality <= 4) tags.push({text:'Poor Sleep', color:'red'});
+  if (d.sleepQuality >= 8) tags.push({text:'Great Sleep', color:'green'});
+  if (d.energyLevel >= 8) tags.push({text:'High Energy', color:'green'});
+  if (d.energyLevel <= 3) tags.push({text:'Low Energy', color:'red'});
+  if (d.stressLevel >= 7) tags.push({text:'High Stress', color:'red'});
+  if (d.stressLevel <= 2) tags.push({text:'Low Stress', color:'green'});
+  if ((d.caffeineMg || 0) > 400) tags.push({text:'High Caffeine', color:'amber'});
+  if ((d.sportTypes||[]).length > 0) tags.push({text:'Workout', color:'green'});
+  const totalSportMin = Object.values(d.sportDurations||{}).reduce((a,b)=>a+b, 0);
+  if (totalSportMin > 90) tags.push({text:'Heavy Training', color:'purple'});
+  if ((d.sportTypes||[]).some(s=>['Volleyball','Basketball','Football','Tennis','Padel'].includes(s)))
+    tags.push({text:'Team Sport', color:'blue'});
+  if ((d.screenTime||0) > 6) tags.push({text:'High Screen Time', color:'red'});
+  if ((d.socialMedia||0) > 3) tags.push({text:'Social Media', color:'amber'});
+  if ((d.studyHours||0) > 4) tags.push({text:'Heavy Mental Load', color:'amber'});
+  if (d.socialContact === 'rich') tags.push({text:'Socializing', color:'green'});
+  if (d.socialContact === 'none') tags.push({text:'Isolation', color:'red'});
+  if (d.alcohol === 'high') tags.push({text:'Heavy Drinking', color:'red'});
+  if ((d.mealsQuality||0) <= 3) tags.push({text:'Poor Nutrition', color:'red'});
+  if (d.hydration === 'low') tags.push({text:'Dehydrated', color:'red'});
+  if (d.hydration === 'high') tags.push({text:'Well Hydrated', color:'green'});
+  return tags;
+}
+
+function renderSummary() {
+  const accent = getAccentClass();
+  document.getElementById('summary-accent').style.background = accent==='morning' ? 'var(--morning)' : 'var(--evening)';
+  document.getElementById('summary-title').textContent = t('summary');
+  document.getElementById('save-btn').className = `nav-btn primary ${accent}`;
+
+  const d = state.data;
+  let html = '<div class="summary-grid">';
+
+  if (d.sleepQuality != null) html += summaryItem(d.sleepQuality+'/10', t('sleep_quality'));
+  if (d.energyLevel != null) html += summaryItem(d.energyLevel+'/10', t('energy_level'));
+  if (d.stressLevel != null) html += summaryItem(d.stressLevel+'/10', t('stress_level'));
+  if (d.studyHours != null) html += summaryItem(d.studyHours+'h', t('study_hours'));
+  if (d.screenTime != null) html += summaryItem(d.screenTime+'h', t('screen_time'));
+  if (d.socialMedia != null) html += summaryItem(d.socialMedia+'h', t('social_media'));
+  if (d.caffeineMg != null) html += summaryItem(d.caffeineMg+'mg', t('caffeine_alcohol'));
+  if (d.mealsQuality != null) html += summaryItem(d.mealsQuality+'/10', t('meals_quality'));
+  if (d.hydration) html += summaryItem(t(d.hydration), t('hydration'));
+  if (d.socialContact) html += summaryItem(t(d.socialContact), t('social_contact'));
+  if (d.alcohol) html += summaryItem(t(d.alcohol), t('alcohol'));
+  if ((d.sportTypes||[]).length) {
+    const totalMin = Object.values(d.sportDurations||{}).reduce((a,b)=>a+b, 0);
+    html += summaryItem(d.sportTypes.join(', ') + ` (${totalMin}${t('minutes')})`, t('sport'));
+  }
+  if ((d.supplements||[]).length) html += summaryItem(d.supplements.join(', '), t('supplements'));
+
+  html += '</div>';
+  if (d.intention) html += `<div style="margin:8px 0;padding:12px;background:var(--bg2);border:1px solid var(--bg3);border-radius:var(--radius-sm)"><div style="font-size:11px;color:var(--text2);margin-bottom:4px">${t('intention')}</div><div style="font-size:14px">${escHtml(d.intention)}</div></div>`;
+  if (d.reflection) html += `<div style="margin:8px 0;padding:12px;background:var(--bg2);border:1px solid var(--bg3);border-radius:var(--radius-sm)"><div style="font-size:11px;color:var(--text2);margin-bottom:4px">${t('reflection')}</div><div style="font-size:14px">${escHtml(d.reflection)}</div></div>`;
+
+  document.getElementById('summary-content').innerHTML = html;
+
+  // Tags
+  const tags = generateBevelTags(d, state.mode);
+  document.getElementById('tags-row').innerHTML = tags.map(tg =>
+    `<span class="tag ${tg.color}">${tg.text}</span>`
+  ).join('');
+
+  document.getElementById('save-status').textContent = '';
+  showScreen('summary-screen');
+}
+
+function summaryItem(val, label) {
+  return `<div class="summary-item"><div class="val">${val}</div><div class="lbl">${label}</div></div>`;
+}
+
+function escHtml(s) { const d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
+
+// ========== SAVE ENTRY ==========
+async function saveEntry() {
+  const statusEl = document.getElementById('save-status');
+  statusEl.textContent = t('saving');
+  document.getElementById('save-btn').disabled = true;
+
+  const d = state.data;
+  const today = new Date().toISOString().split('T')[0];
+  const tags = generateBevelTags(d, state.mode);
+  const totalSportMin = Object.values(d.sportDurations||{}).reduce((a,b)=>a+b, 0);
+
+  // Build raw transcript
+  const parts = [];
+  if (d.intention) parts.push(`Intention: ${d.intention}`);
+  if (d.reflection) parts.push(`Reflection: ${d.reflection}`);
+
+  const entry = {
+    user_id: state.user.id,
+    date: today,
+    entry_type: state.mode,
+    sleep_quality: d.sleepQuality ?? null,
+    energy_level: d.energyLevel ?? null,
+    stress_level: d.stressLevel ?? null,
+    study_hours: d.studyHours ?? null,
+    screen_time: d.screenTime ?? null,
+    social_media_hrs: d.socialMedia ?? null,
+    sport_type: d.sportTypes?.length ? d.sportTypes : null,
+    sport_duration: totalSportMin || null,
+    caffeine: d.caffeineMg ?? null,
+    alcohol: d.alcohol || null,
+    meals_quality: d.mealsQuality ?? null,
+    hydration: d.hydration || null,
+    social_contact: d.socialContact || null,
+    supplements: d.supplements?.length ? d.supplements : null,
+    intention: d.intention || null,
+    reflection: d.reflection || null,
+    bevel_tags: tags.map(t=>t.text),
+    raw_transcript: parts.join('\n') || null
+  };
+
+  const { error } = await supabase.from('health_entries').insert(entry);
+
+  if (error) {
+    statusEl.textContent = 'Error: ' + error.message;
+    document.getElementById('save-btn').disabled = false;
+    return;
+  }
+
+  statusEl.textContent = t('saved');
+  // Clear draft
+  localStorage.removeItem(`draft_${state.user.id}_${state.mode}`);
+  setTimeout(() => showScreen('home-screen'), 1200);
+}
+window.saveEntry = saveEntry;
+
+// ========== VOICE INPUT ==========
+let recognition = null;
+function startVoice(dataKey) {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) { toast('Speech not supported'); return; }
+
+  const btn = document.getElementById('voice-btn');
+  if (recognition) { recognition.stop(); return; }
+
+  recognition = new SpeechRecognition();
+  recognition.lang = state.lang === 'de' ? 'de-DE' : 'en-US';
+  recognition.interimResults = true;
+  recognition.continuous = true;
+
+  btn.classList.add('recording');
+
+  recognition.onresult = (e) => {
+    let transcript = '';
+    for (let i = 0; i < e.results.length; i++) {
+      transcript += e.results[i][0].transcript;
+    }
+    const ta = document.getElementById('text-input');
+    if (ta) {
+      const existing = state.data[dataKey] || '';
+      ta.value = existing ? existing + ' ' + transcript : transcript;
+      state.data[dataKey] = ta.value;
+      saveDraft();
+    }
+  };
+
+  recognition.onerror = () => { btn.classList.remove('recording'); recognition = null; };
+  recognition.onend = () => { btn.classList.remove('recording'); recognition = null; };
+
+  recognition.start();
+}
+
+// ========== TRENDS ==========
+async function loadTrends() {
+  const content = document.getElementById('trends-content');
+  content.innerHTML = '<div class="no-data-msg"><div class="spinner"></div></div>';
+
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) return;
+
+  // Try direct Supabase query first (faster, no serverless needed)
+  let dateFilter = null;
+  if (state.trendsRange === '7d') dateFilter = new Date(Date.now() - 7*86400000).toISOString().split('T')[0];
+  else if (state.trendsRange === '30d') dateFilter = new Date(Date.now() - 30*86400000).toISOString().split('T')[0];
+
+  let query = supabase.from('health_entries').select('*')
+    .eq('user_id', state.user.id)
+    .order('date', { ascending: true });
+  if (dateFilter) query = query.gte('date', dateFilter);
+
+  const { data: entries, error } = await query;
+  if (error || !entries?.length) {
+    content.innerHTML = `<div class="no-data-msg">${t('no_data')}</div>`;
+    return;
+  }
+
+  renderTrendsCharts(entries, content);
+}
+
+function renderTrendsCharts(entries, container) {
+  // Destroy old charts
+  Object.values(state.charts).forEach(c => c.destroy?.());
+  state.charts = {};
+
+  const dates = entries.map(e => e.date);
+  const mornings = entries.filter(e => e.entry_type === 'morning');
+  const evenings = entries.filter(e => e.entry_type === 'evening');
+
+  let html = '<div class="chart-grid">';
+
+  // Sleep & Recovery
+  html += `<div class="chart-container">
+    <div class="chart-title">🛌 Sleep & Recovery</div>
+    <canvas id="chart-sleep" class="chart-canvas"></canvas>
+  </div>`;
+
+  // Activity
+  html += `<div class="chart-container">
+    <div class="chart-title">🏃 Activity</div>
+    <canvas id="chart-activity" class="chart-canvas"></canvas>
+  </div>`;
+
+  // Biometrics
+  html += `<div class="chart-container">
+    <div class="chart-title">❤️ Biometrics</div>
+    <canvas id="chart-bio" class="chart-canvas"></canvas>
+  </div>`;
+
+  html += '</div>';
+
+  // Correlations
+  html += `<div class="correlation-cards" id="correlation-cards"></div>`;
+  container.innerHTML = html;
+
+  // Chart defaults
+  Chart.defaults.color = getComputedStyle(document.documentElement).getPropertyValue('--text2').trim();
+  Chart.defaults.borderColor = getComputedStyle(document.documentElement).getPropertyValue('--bg3').trim();
+
+  const chartOpts = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { labels: { boxWidth: 12, font: { size: 11 } } } },
+    scales: { x: { ticks: { maxTicksLimit: 7, font: { size: 10 } } }, y: { beginAtZero: true, ticks: { font: { size: 10 } } } }
+  };
+
+  // Sleep chart
+  const sleepDates = [...new Set([...mornings.map(e=>e.date), ...evenings.map(e=>e.date)])].sort();
+  const sleepData = sleepDates.map(d => mornings.find(e=>e.date===d)?.sleep_quality || null);
+  const energyData = sleepDates.map(d => {
+    const m = mornings.find(e=>e.date===d);
+    const ev = evenings.find(e=>e.date===d);
+    return m?.energy_level || ev?.energy_level || null;
+  });
+
+  state.charts.sleep = new Chart(document.getElementById('chart-sleep'), {
+    type: 'line',
+    data: {
+      labels: sleepDates,
+      datasets: [
+        { label: t('sleep_quality'), data: sleepData, borderColor: '#FFB347', backgroundColor: 'rgba(255,179,71,.1)', tension: .3, fill: true },
+        { label: t('energy_level'), data: energyData, borderColor: '#7B68EE', backgroundColor: 'rgba(123,104,238,.1)', tension: .3, fill: true }
+      ]
+    },
+    options: chartOpts
+  });
+
+  // Activity chart
+  const evDates = evenings.map(e => e.date);
+  state.charts.activity = new Chart(document.getElementById('chart-activity'), {
+    type: 'bar',
+    data: {
+      labels: evDates,
+      datasets: [
+        { label: t('study_hours'), data: evenings.map(e=>e.study_hours||0), backgroundColor: 'rgba(66,165,245,.7)' },
+        { label: t('sport_duration'), data: evenings.map(e=>(e.sport_duration||0)/60), backgroundColor: 'rgba(76,175,80,.7)' },
+        { label: t('screen_time'), data: evenings.map(e=>e.screen_time||0), backgroundColor: 'rgba(239,83,80,.7)' }
+      ]
+    },
+    options: chartOpts
+  });
+
+  // Biometrics chart
+  const bioEntries = entries.filter(e => e.resting_hr || e.hrv);
+  if (bioEntries.length) {
+    state.charts.bio = new Chart(document.getElementById('chart-bio'), {
+      type: 'line',
+      data: {
+        labels: bioEntries.map(e=>e.date),
+        datasets: [
+          { label: t('resting_hr'), data: bioEntries.map(e=>e.resting_hr), borderColor: '#EF5350', tension: .3, yAxisID: 'y' },
+          { label: t('hrv_label'), data: bioEntries.map(e=>e.hrv), borderColor: '#4CAF50', tension: .3, yAxisID: 'y1' }
+        ]
+      },
+      options: {
+        ...chartOpts,
+        scales: {
+          ...chartOpts.scales,
+          y: { ...chartOpts.scales.y, position: 'left', title: { display: true, text: 'BPM' } },
+          y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'ms' } }
+        }
+      }
+    });
+  }
+
+  // Correlations
+  const corrCards = document.getElementById('correlation-cards');
+  const sportDays = evenings.filter(e => (e.sport_duration||0) > 0);
+  const restDays = evenings.filter(e => !e.sport_duration);
+  const avgSleepSport = avg(sportDays.map(e => mornings.find(m=>m.date===e.date)?.sleep_quality).filter(Boolean));
+  const avgSleepRest = avg(restDays.map(e => mornings.find(m=>m.date===e.date)?.sleep_quality).filter(Boolean));
+
+  const lowScreen = evenings.filter(e => (e.screen_time||0) <= 3);
+  const highScreen = evenings.filter(e => (e.screen_time||0) > 3);
+  const avgEnergyLow = avg(lowScreen.map(e=>e.energy_level).filter(Boolean));
+  const avgEnergyHigh = avg(highScreen.map(e=>e.energy_level).filter(Boolean));
+
+  const lightStudy = evenings.filter(e => (e.study_hours||0) <= 3);
+  const heavyStudy = evenings.filter(e => (e.study_hours||0) > 3);
+  const avgHrvLight = avg(lightStudy.map(e => entries.find(m=>m.date===e.date&&m.hrv)?.hrv).filter(Boolean));
+  const avgHrvHeavy = avg(heavyStudy.map(e => entries.find(m=>m.date===e.date&&m.hrv)?.hrv).filter(Boolean));
+
+  let corrHtml = '';
+  if (avgSleepSport || avgSleepRest) {
+    corrHtml += corrCard(t('correlation_sleep_sport'),
+      [{val: avgSleepSport?.toFixed(1)||'—', label: t('sport_days')},
+       {val: avgSleepRest?.toFixed(1)||'—', label: t('rest_days')}]);
+  }
+  if (avgEnergyLow || avgEnergyHigh) {
+    corrHtml += corrCard(t('correlation_energy_screen'),
+      [{val: avgEnergyLow?.toFixed(1)||'—', label: t('low_screen')},
+       {val: avgEnergyHigh?.toFixed(1)||'—', label: t('high_screen')}]);
+  }
+  if (avgHrvLight || avgHrvHeavy) {
+    corrHtml += corrCard(t('correlation_hrv_study'),
+      [{val: avgHrvLight?.toFixed(0)||'—', label: t('light_study')},
+       {val: avgHrvHeavy?.toFixed(0)||'—', label: t('heavy_study')}]);
+  }
+  corrCards.innerHTML = corrHtml;
+}
+
+function corrCard(title, pairs) {
+  return `<div class="corr-card"><div class="corr-title">${title}</div><div class="corr-values">
+    ${pairs.map(p => `<div><div class="corr-val">${p.val}</div><div class="corr-label">${p.label}</div></div>`).join('')}
+  </div></div>`;
+}
+
+function avg(arr) { if (!arr.length) return null; return arr.reduce((a,b)=>a+b,0)/arr.length; }
+
+function setRange(range, btn) {
+  state.trendsRange = range;
+  document.querySelectorAll('.range-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  loadTrends();
+}
+window.setRange = setRange;
+
+// ========== HEALTH IMPORT ==========
+async function handleHealthImport(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const dateInput = document.getElementById('import-date');
+  const targetDate = dateInput.value;
+  if (!targetDate) { toast('Please select a date first'); return; }
+
+  const progressEl = document.getElementById('import-progress');
+  const fillEl = document.getElementById('import-progress-fill');
+  const statusEl = document.getElementById('import-status');
+  const resultsEl = document.getElementById('import-results');
+  progressEl.style.display = 'block';
+  statusEl.textContent = t('import_parsing');
+  fillEl.style.width = '0%';
+  resultsEl.innerHTML = '';
+
+  const metrics = { restingHR: [], hrv: [], sleepDuration: [], steps: [], activeCal: [], spo2: [] };
+  const reader = file.stream().getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let bytesRead = 0;
+  const totalSize = file.size;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    bytesRead += value.length;
+    fillEl.style.width = Math.round((bytesRead/totalSize)*100) + '%';
+    buffer += decoder.decode(value, { stream: true });
+
+    // Extract records from buffer
+    const lines = buffer.split('\n');
+    buffer = lines.pop(); // keep incomplete line
+
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed.includes('Record') && !trimmed.includes('record')) continue;
+      if (!trimmed.includes(targetDate)) continue;
+
+      if (trimmed.includes('HKQuantityTypeIdentifierRestingHeartRate')) {
+        const v = extractValue(trimmed);
+        if (v) metrics.restingHR.push(v);
+      }
+      else if (trimmed.includes('HKQuantityTypeIdentifierHeartRateVariabilitySDNN')) {
+        const v = extractValue(trimmed);
+        if (v) metrics.hrv.push(v);
+      }
+      else if (trimmed.includes('HKCategoryTypeIdentifierSleepAnalysis') || trimmed.includes('HKQuantityTypeIdentifierAppleSleepingWristTemperature')) {
+        // Sleep duration handled via start/end date parsing
+        const dur = extractSleepDuration(trimmed);
+        if (dur) metrics.sleepDuration.push(dur);
+      }
+      else if (trimmed.includes('HKQuantityTypeIdentifierStepCount')) {
+        const v = extractValue(trimmed);
+        if (v) metrics.steps.push(v);
+      }
+      else if (trimmed.includes('HKQuantityTypeIdentifierActiveEnergyBurned')) {
+        const v = extractValue(trimmed);
+        if (v) metrics.activeCal.push(v);
+      }
+      else if (trimmed.includes('HKQuantityTypeIdentifierOxygenSaturation')) {
+        const v = extractValue(trimmed);
+        if (v) metrics.spo2.push(v * 100); // Convert to percentage
+      }
+    }
+  }
+
+  // Aggregate
+  const result = {
+    resting_hr: metrics.restingHR.length ? avg(metrics.restingHR) : null,
+    hrv: metrics.hrv.length ? avg(metrics.hrv) : null,
+    sleep_duration: metrics.sleepDuration.length ? metrics.sleepDuration.reduce((a,b)=>a+b,0) : null,
+    steps: metrics.steps.length ? Math.round(metrics.steps.reduce((a,b)=>a+b,0)) : null,
+    active_calories: metrics.activeCal.length ? Math.round(metrics.activeCal.reduce((a,b)=>a+b,0)) : null,
+    spo2: metrics.spo2.length ? avg(metrics.spo2) : null
+  };
+
+  fillEl.style.width = '100%';
+  statusEl.textContent = t('import_done');
+
+  // Display results
+  let html = '<div class="summary-grid">';
+  if (result.resting_hr) html += summaryItem(result.resting_hr.toFixed(0)+' bpm', t('resting_hr'));
+  if (result.hrv) html += summaryItem(result.hrv.toFixed(0)+' ms', t('hrv_label'));
+  if (result.sleep_duration) html += summaryItem((result.sleep_duration/60).toFixed(1)+'h', t('sleep_duration'));
+  if (result.steps) html += summaryItem(result.steps.toLocaleString(), t('steps'));
+  if (result.active_calories) html += summaryItem(result.active_calories+' kcal', t('active_cal'));
+  if (result.spo2) html += summaryItem(result.spo2.toFixed(1)+'%', t('spo2'));
+  html += '</div>';
+
+  const hasData = Object.values(result).some(v => v != null);
+  if (hasData) {
+    html += `<button class="nav-btn primary evening" style="margin-top:12px" onclick="saveImportedHealth()">${t('save')}</button>`;
+    // Store for saving
+    state.importData = { ...result, date: targetDate };
+  } else {
+    html += `<div class="no-data-msg">No data found for ${targetDate}</div>`;
+  }
+  resultsEl.innerHTML = html;
+}
+window.handleHealthImport = handleHealthImport;
+
+async function saveImportedHealth() {
+  if (!state.importData) return;
+  const d = state.importData;
+  const { error } = await supabase.from('health_entries').insert({
+    user_id: state.user.id,
+    date: d.date,
+    entry_type: 'morning',
+    resting_hr: d.resting_hr,
+    hrv: d.hrv,
+    sleep_duration: d.sleep_duration ? d.sleep_duration / 60 : null,
+    steps: d.steps,
+    active_calories: d.active_calories,
+    spo2: d.spo2
+  });
+  if (error) { toast('Error: ' + error.message); return; }
+  toast(t('saved'));
+  state.importData = null;
+}
+window.saveImportedHealth = saveImportedHealth;
+
+function extractValue(line) {
+  const m = line.match(/value="([^"]+)"/);
+  return m ? parseFloat(m[1]) : null;
+}
+
+function extractSleepDuration(line) {
+  const start = line.match(/startDate="([^"]+)"/);
+  const end = line.match(/endDate="([^"]+)"/);
+  if (start && end) {
+    const ms = new Date(end[1]) - new Date(start[1]);
+    return ms > 0 ? ms / 60000 : null; // minutes
+  }
+  return null;
+}
+
+// ========== SERVICE WORKER & NOTIFICATIONS ==========
+async function registerServiceWorker() {
+  if ('serviceWorker' in navigator) {
+    try {
+      const reg = await navigator.serviceWorker.register('sw.js');
+      // Send reminder times
+      const morningTime = document.getElementById('morning-time')?.value || '07:30';
+      const eveningTime = document.getElementById('evening-time')?.value || '22:00';
+      if (reg.active) {
+        reg.active.postMessage({
+          type: 'SET_REMINDERS',
+          morning: morningTime,
+          evening: eveningTime
+        });
+      }
+    } catch (err) {
+      console.warn('SW registration failed:', err);
+    }
+  }
+}
+
+// Update reminder times
+['morning-time', 'evening-time'].forEach(id => {
+  document.getElementById(id)?.addEventListener('change', () => {
+    registerServiceWorker();
+  });
+});
+
+// ========== KEYBOARD SHORTCUTS ==========
+document.addEventListener('keydown', (e) => {
+  // Only in flow screen
+  if (!document.getElementById('flow-screen').classList.contains('active') &&
+      !document.getElementById('summary-screen').classList.contains('active')) return;
+
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    if (document.getElementById('summary-screen').classList.contains('active')) saveEntry();
+    else flowNext();
+  }
+  if (e.key === 'Backspace') {
+    e.preventDefault();
+    flowBack();
+  }
+  // Number keys for sliders
+  if (/^[0-9]$/.test(e.key)) {
+    const slider = document.getElementById('slider-input');
+    if (slider) {
+      const val = e.key === '0' ? 10 : parseInt(e.key);
+      slider.value = val;
+      slider.dispatchEvent(new Event('input'));
+    }
+  }
+});
+
+// ========== TOAST ==========
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2500);
+}
+window.toast = toast;
+
+// ========== INIT ==========
+document.getElementById('import-date').value = new Date().toISOString().split('T')[0];
+initSession();
+</script>
+</body>
+</html>
